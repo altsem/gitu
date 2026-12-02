@@ -21,8 +21,7 @@ use crossterm::event::MouseEventKind;
 use git2::Repository;
 
 use crate::cli;
-use crate::cmd_log::CmdLog;
-use crate::cmd_log::CmdLogEntry;
+use crate::cmd_log::{CmdLog, CmdLogEntry, parse_output};
 use crate::config::Config;
 use crate::error::Error;
 use crate::file_watcher::FileWatcher;
@@ -796,8 +795,7 @@ fn write_child_output_to_log(
         .read_to_end(&mut out_bytes)
         .map_err(Error::CouldntReadCmdOutput)?;
 
-    let out_string = String::from_utf8_lossy(&out_bytes).to_string();
-    *out_log = Some(out_string.into());
+    *out_log = Some(parse_output(&String::from_utf8_lossy(&out_bytes)));
 
     if !status.success() {
         return Err(Error::CmdBadExit(args.to_string(), status.code()));

@@ -28,12 +28,25 @@ const DASHES: &str = "───────────────────�
 const BLANKS: &str = "                                                                ";
 
 #[derive(Debug, Clone)]
-pub(crate) struct Span<'a>(pub(crate) Cow<'a, str>, pub(crate) Style);
+pub(crate) struct Span<'a> {
+    text: Cow<'a, str>,
+    pub(crate) style: Style,
+    // Byte offsets for style changes within a command-log word.
+    style_changes: Box<[(usize, Style)]>,
+}
 pub(crate) type UiTree<'a> = LayoutTree<Span<'a>, Style>;
 
-impl Span<'_> {
+impl<'a> Span<'a> {
+    pub(crate) fn new(text: Cow<'a, str>, style: Style) -> Self {
+        Self {
+            text,
+            style,
+            style_changes: Box::default(),
+        }
+    }
+
     pub(crate) fn text(&self) -> &str {
-        self.0.as_ref()
+        self.text.as_ref()
     }
 }
 
@@ -41,7 +54,7 @@ impl Measure for Span<'_> {
     type Unit = u16;
 
     fn measure(&self) -> [u16; 2] {
-        [UnicodeWidthStr::width(self.0.as_ref()) as u16, 1]
+        [UnicodeWidthStr::width(self.text()) as u16, 1]
     }
 }
 
@@ -228,12 +241,12 @@ pub(crate) fn layout_span<'a>(layout: &mut UiTree<'a>, span: (Cow<'a, str>, Styl
     match span.0 {
         Cow::Borrowed(s) => {
             for word in words(s) {
-                layout.leaf(Span(Cow::Borrowed(word), span.1));
+                layout.leaf(Span::new(Cow::Borrowed(word), span.1));
             }
         }
         Cow::Owned(s) => {
             for word in words(&s) {
-                layout.leaf(Span(Cow::Owned(word.into()), span.1));
+                layout.leaf(Span::new(Cow::Owned(word.into()), span.1));
             }
         }
     }
@@ -319,11 +332,12 @@ fn print_spans(
 /// in place of its last column.
 fn print_span(
     term: &mut TermBackend,
-    Span(text, style): &Span,
+    span: &Span,
     width: u16,
     matches: impl Iterator<Item = Range<usize>>,
     match_style: Style,
 ) -> Result<(), Error> {
+    let text = span.text();
     let is_cut_off = clip(text, width as usize).len() < text.len();
     let text = if is_cut_off {
         clip(text, (width as usize).saturating_sub(1))
@@ -331,24 +345,37 @@ fn print_span(
         text
     };
     let mut at = 0;
+    let mut style = span.style;
 
-    for matched in matches {
-        let matched = matched.start.min(text.len())..matched.end.min(text.len());
+    if span.style_changes.is_empty() {
+        for matched in matches {
+            let matched = matched.start.min(text.len())..matched.end.min(text.len());
 
-        if at < matched.start {
-            term.queue_print(&text[at..matched.start], style)?;
+            if at < matched.start {
+                term.queue_print(&text[at..matched.start], &style)?;
+            }
+
+            at = matched.end;
+            term.queue_print(&text[matched], &style.patch(match_style))?;
         }
-
-        at = matched.end;
-        term.queue_print(&text[matched], &style.patch(match_style))?;
+    } else {
+        // Search only produces matches for the screen's leaves.
+        for &(offset, next_style) in span.style_changes.iter() {
+            if offset >= text.len() {
+                break;
+            }
+            term.queue_print(&text[at..offset], &style)?;
+            at = offset;
+            style = next_style;
+        }
     }
 
     if at < text.len() {
-        term.queue_print(&text[at..], style)?;
+        term.queue_print(&text[at..], &style)?;
     }
 
     if is_cut_off {
-        term.queue_print(ELLIPSIS, style)?;
+        term.queue_print(ELLIPSIS, &style)?;
     }
 
     Ok(())

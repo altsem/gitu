@@ -79,3 +79,4 @@ imara-diff = { version = "0.2.0", default-features = false }
 fuzzy-matcher = "0.3.7"
 unicode-width = "0.2.0"
 url = "2.5.7"
+vte = { version = "0.14.1", default-features = false, features = ["ansi"] }

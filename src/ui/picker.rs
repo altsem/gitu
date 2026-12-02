@@ -182,7 +182,7 @@ mod tests {
             let y0 = item.pos[1] as usize;
             let item_width = item.size[0] as usize;
             let text = match item.data {
-                crate::ui::layout::Payload::Leaf(crate::ui::Span(cow, _)) => cow.as_ref(),
+                crate::ui::layout::Payload::Leaf(span) => span.text(),
                 crate::ui::layout::Payload::Container(_style) => "",
             };
 
