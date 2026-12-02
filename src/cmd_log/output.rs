@@ -28,7 +28,7 @@ impl Output {
     fn flush_span(&mut self) {
         if !self.text.is_empty() {
             self.line
-                .push(Span(std::mem::take(&mut self.text).into(), self.style));
+                .push(Span::new(std::mem::take(&mut self.text).into(), self.style));
         }
     }
 }
@@ -102,7 +102,10 @@ mod tests {
     fn decodes_colors_and_resets_in_command_output() {
         let output = parse_output("\x1b[31mred\x1b[0m plain \x1b[1;32mgreen\x1b[0m\n");
         assert_eq!(output.len(), 1);
-        let spans: Vec<_> = output[0].iter().map(|span| (span.text(), span.1)).collect();
+        let spans: Vec<_> = output[0]
+            .iter()
+            .map(|span| (span.text(), span.style))
+            .collect();
         assert_eq!(
             spans,
             vec![
@@ -136,11 +139,11 @@ mod tests {
             ..Style::new()
         };
         assert_eq!(output[0][0].text(), "first");
-        assert_eq!(output[0][0].1, style);
+        assert_eq!(output[0][0].style, style);
         assert_eq!(output[1][0].text(), "second");
-        assert_eq!(output[1][0].1, style);
+        assert_eq!(output[1][0].style, style);
         assert_eq!(output[1][1].text(), " plain");
-        assert_eq!(output[1][1].1, Style::new());
+        assert_eq!(output[1][1].style, Style::new());
     }
 
     #[test]
