@@ -5,6 +5,11 @@ use std::process::Command;
 use std::sync::Arc;
 use std::sync::RwLock;
 
+mod output;
+
+use output::CommandOutput;
+pub(crate) use output::parse_output;
+
 pub(crate) struct CmdLog {
     pub(crate) entries: Vec<Arc<RwLock<CmdLogEntry>>>,
 }
@@ -31,7 +36,7 @@ impl CmdLog {
     ) -> Arc<RwLock<CmdLogEntry>> {
         let value = Arc::new(RwLock::new(CmdLogEntry::Cmd {
             args: command_args(cmd),
-            out: Some(out),
+            out: Some(parse_output(&out)),
         }));
 
         self.entries.push(Arc::clone(&value));
@@ -61,7 +66,7 @@ pub(crate) fn command_args(cmd: &Command) -> Cow<'static, str> {
 pub(crate) enum CmdLogEntry {
     Cmd {
         args: Cow<'static, str>,
-        out: Option<Cow<'static, str>>,
+        out: Option<CommandOutput>,
     },
     Error(String),
     Info(String),

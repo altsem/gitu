@@ -5,7 +5,7 @@ use crate::style::Style;
 use crate::cmd_log::{CmdLog, CmdLogEntry};
 use crate::config::Config;
 use crate::ui::layout::opts;
-use crate::ui::{DASHES, UiTree, layout_line, layout_span, repeat_chars};
+use crate::ui::{DASHES, Span, UiTree, layout_line, layout_span, repeat_chars};
 
 pub(crate) fn layout_cmd_log<'a>(
     layout: &mut UiTree<'a>,
@@ -44,8 +44,12 @@ fn layout_entry<'a>(layout: &mut UiTree<'a>, entry: &Arc<RwLock<CmdLogEntry>>, c
                 );
             });
 
-            for line in out.iter().flat_map(|out| out.lines()) {
-                layout_line(layout, line.to_string().into(), Style::new());
+            for line in out.iter().flatten() {
+                layout.row(opts(), |layout| {
+                    for Span(text, style) in line {
+                        layout_span(layout, (text.clone(), *style));
+                    }
+                });
             }
         }
         CmdLogEntry::Error(err) => layout_line(
