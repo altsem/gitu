@@ -172,14 +172,13 @@ type ParseFn<'a, T> = fn(&mut Parser<'a>) -> ThinResult<T>;
 impl<'a> fmt::Debug for Parser<'a> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let cursor = self.cursor;
-        // TODO Need to handle invalid unicode
-        let line_start = self.input[..cursor].rfind('\n').unwrap_or(0);
-        let line_end = self.input[line_start..]
+        let line_start = self.input[..cursor].rfind('\n').map_or(0, |i| i + 1);
+        let line_end = self.input[cursor..]
             .find('\n')
-            .unwrap_or(self.input.len());
+            .map_or(self.input.len(), |i| cursor + i);
         let line = &self.input[line_start..line_end];
         f.write_fmt(format_args!("{}\n", line))?;
-        for _ in line_start..cursor {
+        for _ in self.input[line_start..cursor].chars() {
             f.write_str(" ")?;
         }
         f.write_str("^")?;
@@ -1347,5 +1346,28 @@ mod tests {
 
         let new_file_str = diff.header.new_file.fmt(input);
         assert_eq!(new_file_str, "Cargo.lock", "New file does not match");
+    }
+
+    #[test]
+    fn displays_parse_error_after_the_first_line() {
+        let input = "\
+            diff --git a/f.txt b/f.txt\n\
+            index e69de29..718f4d2 100644\n\
+            --- \"a/bl\u{e4}h\\y\"\n\
+        ";
+
+        let mut parser = Parser::new(input);
+        let error = parser.parse_diff().unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "Error parsing diff\n\
+                expected \"<escaped char>\"\n\
+                within   \"<diff header>\"\n\
+                --- \"a/bl\u{e4}h\\y\"\n\
+                {}^",
+                " ".repeat(11)
+            )
+        );
     }
 }
