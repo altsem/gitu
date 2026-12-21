@@ -232,6 +232,11 @@ impl<'a> Parser<'a> {
                 errors,
                 parser: self.clone(),
             })?);
+            self.skip_submodule_summaries()
+                .map_err(|errors| ParseError {
+                    errors,
+                    parser: self.clone(),
+                })?;
         }
 
         self.eof().map_err(|errors| ParseError {
@@ -246,6 +251,20 @@ impl<'a> Parser<'a> {
         log::trace!("Parser::skip_until_diff_header\n{:?}", self);
         while self.cursor < self.input.len() && !self.is_at_diff_header() {
             self.consume_until_after(Self::newline_or_eof)?;
+        }
+
+        Ok(())
+    }
+
+    /// Skip submodule summaries (`Submodule ...` lines, plus the `  <`/`  >` commit
+    /// lines listed by `diff.submodule=log`) that git prints after a file diff.
+    fn skip_submodule_summaries(&mut self) -> ThinResult<()> {
+        log::trace!("Parser::skip_submodule_summaries\n{:?}", self);
+        while self.peek("Submodule ") {
+            self.consume_until_after(Self::newline_or_eof)?;
+            while self.peek("  < ") || self.peek("  > ") {
+                self.consume_until_after(Self::newline_or_eof)?;
+            }
         }
 
         Ok(())
@@ -1347,5 +1366,78 @@ mod tests {
 
         let new_file_str = diff.header.new_file.fmt(input);
         assert_eq!(new_file_str, "Cargo.lock", "New file does not match");
+    }
+
+    #[test]
+    fn submodule_summaries() {
+        // `git diff --staged` with `diff.submodule=log` after moving a submodule
+        let input = concat!(
+            "diff --git a/.gitmodules b/.gitmodules\n",
+            "index 1f391dc..acbd400 100644\n",
+            "--- a/.gitmodules\n",
+            "+++ b/.gitmodules\n",
+            "@@ -1,3 +1,3 @@\n",
+            " [submodule \"sub2\"]\n",
+            "-\tpath = sub2\n",
+            "+\tpath = sub3\n",
+            " \turl = ../sub\n",
+            "diff --git a/sub2 b/sub3\n",
+            "similarity index 100%\n",
+            "rename from sub2\n",
+            "rename to sub3\n",
+            "Submodule sub2 e129b37...e129b37 (commits not present)\n",
+        );
+        let diffs = Parser::new(input).parse_diff().unwrap();
+        assert_eq!(diffs.len(), 2);
+        assert_eq!(diffs[1].header.status, Status::Renamed);
+
+        // Submodule with new and rewritten commits, followed by another file
+        let input = concat!(
+            "diff --git a/sub b/sub\n",
+            "index 70fe4fe..7a9e24b 160000\n",
+            "--- a/sub\n",
+            "+++ b/sub\n",
+            "@@ -1 +1 @@\n",
+            "-Subproject commit 70fe4fe\n",
+            "+Subproject commit 7a9e24b\n",
+            "Submodule sub 70fe4fe...7a9e24b:\n",
+            "  < c3\n",
+            "  > side-change\n",
+            "  < c2\n",
+            "diff --git a/x b/x\n",
+            "index 587be6b..fd3a737 100644\n",
+            "--- a/x\n",
+            "+++ b/x\n",
+            "@@ -1 +1,2 @@\n",
+            " x\n",
+            "+zz\n",
+        );
+        let diffs = Parser::new(input).parse_diff().unwrap();
+        assert_eq!(diffs.len(), 2);
+        assert_eq!(diffs[1].header.new_file.fmt(input), "x");
+
+        // `diff.submodule=diff` inlines the submodule's own diff after the summary
+        let input = concat!(
+            "diff --git a/sub b/sub\n",
+            "deleted file mode 160000\n",
+            "index e129b37..0000000\n",
+            "--- a/sub\n",
+            "+++ /dev/null\n",
+            "@@ -1 +0,0 @@\n",
+            "-Subproject commit e129b37\n",
+            "Submodule sub e129b37..0000000 (submodule deleted)\n",
+            "Submodule sub 70fe4fe..7a9e24b:\n",
+            "diff --git a/sub/f b/sub/f\n",
+            "index 01e79c3..d55ec2d 100644\n",
+            "--- a/sub/f\n",
+            "+++ b/sub/f\n",
+            "@@ -1,3 +1,3 @@\n",
+            " 1\n",
+            "-2\n",
+            "+s\n",
+        );
+        let diffs = Parser::new(input).parse_diff().unwrap();
+        assert_eq!(diffs.len(), 2);
+        assert_eq!(diffs[0].header.status, Status::Deleted);
     }
 }
