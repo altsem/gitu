@@ -113,7 +113,10 @@ pub(crate) fn layout_item<'a>(
             layout_span(layout, (" ".into(), base));
             layout_span(
                 layout,
-                (age.as_str().into(), base.patch(Style::from(&style.age))),
+                (
+                    right_align(age, config.general.log_age_width),
+                    base.patch(Style::from(&style.age)),
+                ),
             );
             layout_span(layout, (" ".into(), base));
         }
@@ -315,6 +318,16 @@ fn truncate(text: &str, width: usize) -> Cow<'_, str> {
     Cow::Owned(truncated)
 }
 
+/// Pads `text` on the left with spaces to at least `width` columns.
+fn right_align(text: &str, width: usize) -> Cow<'_, str> {
+    let text_width = text.width();
+    if text_width >= width {
+        return Cow::Borrowed(text);
+    }
+
+    Cow::Owned(format!("{}{text}", " ".repeat(width - text_width)))
+}
+
 fn layout_reference<'a>(layout: &mut UiTree<'a>, reference: &'a Ref, config: &Config, base: Style) {
     let (name, style) = match reference {
         Ref::Tag(tag) => (tag.as_str(), Some(&config.style.tag)),
@@ -328,5 +341,24 @@ fn layout_reference<'a>(layout: &mut UiTree<'a>, reference: &'a Ref, config: &Co
         layout_span(layout, (name.into(), base.patch(Style::from(style))));
     } else {
         layout_span(layout, (name.into(), base));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::right_align;
+
+    #[test]
+    fn right_align_pads_shorter_text() {
+        assert_eq!(right_align("4m", 4), "  4m");
+        assert_eq!(right_align("31m", 4), " 31m");
+        assert_eq!(right_align("2y", 3), " 2y");
+    }
+
+    #[test]
+    fn right_align_leaves_text_that_already_fits() {
+        assert_eq!(right_align("4m", 2), "4m");
+        assert_eq!(right_align("4m", 0), "4m");
+        assert_eq!(right_align("12345m", 4), "12345m");
     }
 }
