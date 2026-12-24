@@ -58,6 +58,7 @@ pub struct GeneralConfig {
     pub stash_list_limit: usize,
     pub recent_commits_limit: usize,
     pub log_author_width: usize,
+    pub log_age_width: usize,
     pub mouse_support: bool,
     pub mouse_scroll_lines: usize,
     pub wrap_lines: bool,

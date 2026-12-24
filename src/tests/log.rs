@@ -277,3 +277,18 @@ fn log_empty_branch() {
     ctx.update(&mut app, keys("ll"));
     insta::assert_snapshot!(ctx.redact_buffer());
 }
+
+#[test]
+fn log_age_width_aligns_commit_ages() {
+    let mut ctx = setup_clone!();
+    ctx.config().general.log_age_width = 4;
+    commit(&ctx.dir, "one", "1\n");
+    commit_at(
+        &ctx,
+        "2024-06-01T10:00:00+00:00",
+        "two",
+        "2\n",
+        "newer commit",
+    );
+    snapshot!(ctx, "ll");
+}

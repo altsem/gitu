@@ -12,6 +12,9 @@ refresh_on_file_change.enabled = true
 stash_list_limit = 10
 recent_commits_limit = 10
 log_author_width = 15
+# Minimum width of the commit age column. Shorter ages are right-aligned, so
+# authors line up when ages differ in length (e.g. "4m" vs "31m").
+log_age_width = 2
 mouse_support = false
 mouse_scroll_lines = 3
 # Wrap lines that are wider than the screen. When disabled, they are cut off
