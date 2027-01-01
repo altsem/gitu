@@ -2,6 +2,8 @@
 [![CI](https://github.com/altsem/gitu/actions/workflows/ci.yml/badge.svg)](https://github.com/altsem/gitu/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/altsem/gitu/graph/badge.svg?token=5YWPU7GWFW)](https://codecov.io/gh/altsem/gitu)
 
+[English](README.md) | [简体中文](README.zh-CN.md)
+
 A terminal user interface for Git. Inspired by Magit.
 
 <img style="width: 720px" src="vhs/rec.gif"/>
