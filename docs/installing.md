@@ -1,4 +1,7 @@
 ## Installing Gitu
+
+[English](installing.md) | [简体中文](installing.zh-CN.md)
+
 ### Using Cargo
 Run the command (recommended):
 ```
